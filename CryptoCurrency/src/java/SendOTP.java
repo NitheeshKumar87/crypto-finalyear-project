@@ -1,4 +1,5 @@
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.util.Properties;
 import javax.mail.*;
 import javax.mail.internet.*;
@@ -12,60 +13,103 @@ import javax.servlet.http.HttpSession;
 @WebServlet("/SendOTP")
 public class SendOTP extends HttpServlet {
 
+    @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         String email = request.getParameter("email");
+        boolean isAjax = "XMLHttpRequest".equalsIgnoreCase(request.getHeader("X-Requested-With"));
 
-        if (email == null || email.isEmpty()) {
-            throw new ServletException("Email parameter is missing or empty.");
+        if (email == null || email.trim().isEmpty()) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            if (isAjax) {
+                writeJson(response, "ERROR", "Email is required.");
+            } else {
+                request.getSession().setAttribute("msg", "Email parameter is missing or empty.");
+                response.sendRedirect("User_Login.jsp");
+            }
+            return;
         }
+        email = email.trim();
 
         // Generate 6-digit OTP
-        int otp = (int)(Math.random() * 900000) + 100000;
+        int otp = (int) (Math.random() * 900000) + 100000;
 
         // Store OTP and email in session
-        HttpSession session = request.getSession();
+        HttpSession session = request.getSession(true);
         session.setAttribute("otp", otp);
         session.setAttribute("email", email);
 
-        // Send OTP to email
-        sendEmail(email, otp);
+        SmtpConfig smtp = SmtpConfig.load(getServletContext());
+        boolean sent = false;
+        String fallbackReason = null;
 
-        // Redirect back to login page or to an OTP verification page
-       session.setAttribute("email", email);
-        response.sendRedirect("User_Login.jsp");
+        if (!smtp.isConfigured()) {
+            fallbackReason = "SMTP credentials not configured (WEB-INF/smtp.properties or env vars).";
+        } else {
+            try {
+                sendEmail(smtp, email, otp);
+                sent = true;
+            } catch (MessagingException mex) {
+                fallbackReason = "SMTP delivery failed: " + mex.getMessage();
+                System.err.println("[SendOTP] " + fallbackReason);
+            }
+        }
+
+        if (!sent) {
+            // Local demo fallback so testing and live demos are never blocked
+            System.out.println("[LOCAL-DEMO OTP] Email=" + email + " OTP=" + otp + " (" + fallbackReason + ")");
+        }
+
+        if (isAjax) {
+            response.setStatus(HttpServletResponse.SC_OK);
+            if (sent) {
+                writeJson(response, "SENT", "OTP sent to " + email + ". Please check your inbox.");
+            } else {
+                writeJson(response, "DEMO_MODE",
+                        "SMTP unavailable — local demo mode active. Check Tomcat logs for the generated OTP.");
+            }
+        } else {
+            session.setAttribute("msg", sent
+                    ? "OTP sent to " + email
+                    : "Local demo mode: check Tomcat logs for the OTP.");
+            response.sendRedirect("User_Login.jsp");
+        }
     }
 
-    private void sendEmail(String recipient, int otp) throws ServletException {
-        String host = "smtp.gmail.com"; // Or your SMTP host
-        final String from = "YOUR_EMAIL@gmail.com"; // Replace with your email
-        final String password = "YOUR_GMAIL_APP_PASSWORD"; // Replace with your Gmail app password
-
+    private void sendEmail(SmtpConfig smtp, String recipient, int otp) throws MessagingException {
         Properties properties = new Properties();
-        properties.put("mail.smtp.host", host);
-        properties.put("mail.smtp.port", "587");
+        properties.put("mail.smtp.host", smtp.host);
+        properties.put("mail.smtp.port", smtp.port);
         properties.put("mail.smtp.auth", "true");
         properties.put("mail.smtp.starttls.enable", "true");
+        properties.put("mail.smtp.connectiontimeout", "5000");
+        properties.put("mail.smtp.timeout", "5000");
+
+        final String from = smtp.user;
+        final String password = smtp.password;
 
         Session mailSession = Session.getInstance(properties, new javax.mail.Authenticator() {
+            @Override
             protected PasswordAuthentication getPasswordAuthentication() {
                 return new PasswordAuthentication(from, password);
             }
         });
 
-        try {
-            MimeMessage message = new MimeMessage(mailSession);
-            message.setFrom(new InternetAddress(from));
-            message.addRecipient(Message.RecipientType.TO, new InternetAddress(recipient));
-            message.setSubject("Your OTP Code");
-            message.setText("Hello User Your OTP is: " + otp);
+        MimeMessage message = new MimeMessage(mailSession);
+        message.setFrom(new InternetAddress(from));
+        message.addRecipient(Message.RecipientType.TO, new InternetAddress(recipient));
+        message.setSubject("Your OTP Code");
+        message.setText("Hello User, your OTP is: " + otp);
 
-            Transport.send(message);
-            System.out.println("OTP sent successfully.");
-            System.out.println("Your OTP is: " + otp);
-        } catch (MessagingException mex) {
-            System.err.println("Failed to send OTP. Error: " + mex.getMessage());
-            throw new ServletException("Error sending OTP email.", mex);
+        Transport.send(message);
+        System.out.println("[SendOTP] OTP email sent successfully to " + recipient);
+    }
+
+    private void writeJson(HttpServletResponse response, String status, String message) throws IOException {
+        response.setContentType("application/json;charset=UTF-8");
+        String safeMsg = message.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ");
+        try (PrintWriter out = response.getWriter()) {
+            out.print("{\"status\":\"" + status + "\",\"message\":\"" + safeMsg + "\"}");
         }
     }
 }

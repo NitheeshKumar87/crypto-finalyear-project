@@ -101,6 +101,9 @@
                                     <li class="nav-item">
                                         <a class="page-scroll active" href="Transaction_List.jsp"> Transaction List</a>
                                     </li>
+                                    <li class="nav-item">
+                                        <a class="page-scroll" href="Transaction_Graph.jsp">Graph</a>
+                                    </li>
                                    
                                     <li class="nav-item">
                                         <a class="page-scroll" href="User_Details.jsp">User Details</a>
@@ -294,7 +297,6 @@
 
         <!-- ========================= JS here ========================= -->
         <script src="assets/js/bootstrap.bundle-5.0.0.alpha-1-min.js"></script>
-        <script src="assets/js/contact-form.js"></script>
         <script src="assets/js/wow.min.js"></script>
         <script src="assets/js/main.js"></script>
     </body>

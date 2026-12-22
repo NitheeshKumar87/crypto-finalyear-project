@@ -476,7 +476,6 @@ const weiValue = web3.utils.toWei(ethAmount, "ether");
 
         <!-- ========================= JS here ========================= -->
         <script src="assets/js/bootstrap.bundle-5.0.0.alpha-1-min.js"></script>
-        <script src="assets/js/contact-form.js"></script>
         <script src="assets/js/wow.min.js"></script>
         <script src="assets/js/main.js"></script>
     </body>

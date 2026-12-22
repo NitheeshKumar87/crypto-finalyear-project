@@ -140,10 +140,25 @@
   <h2 class="header-title">Edit Your Profile</h2>
 <div class="formbold-main-wrapper">
     <div class="formbold-form-wrapper">
-        <form action="UpdateUserProfile" method="POST">
+        <form action="UpdateUserProfile" method="POST" enctype="multipart/form-data">
             
             <!-- Hidden User ID -->
             <input type="hidden" name="U_Id" value="<%=rs.getInt("U_Id")%>">
+
+            <!-- Current Profile Picture -->
+            <div class="formbold-mb-3" style="text-align:center;">
+                <img src="User_Img.jsp?name=<%=rs.getInt("U_Id")%>&t=<%=System.currentTimeMillis()%>"
+                     alt="Profile Picture"
+                     style="width:120px;height:120px;object-fit:cover;border-radius:50%;border:3px solid #0563db;" />
+            </div>
+
+            <!-- Optional New Profile Image -->
+            <div class="formbold-mb-3">
+                <div>
+                    <label for="profileImage" class="formbold-form-label">Update Profile Image (optional):</label>
+                    <input type="file" id="profileImage" name="Image" accept="image/*" class="formbold-form-input">
+                </div>
+            </div>
 
             <!-- User Name -->
             <div class="formbold-mb-3">
@@ -288,7 +303,6 @@
 
         <!-- ========================= JS here ========================= -->
         <script src="assets/js/bootstrap.bundle-5.0.0.alpha-1-min.js"></script>
-        <script src="assets/js/contact-form.js"></script>
         <script src="assets/js/wow.min.js"></script>
         <script src="assets/js/main.js"></script>
     </body>

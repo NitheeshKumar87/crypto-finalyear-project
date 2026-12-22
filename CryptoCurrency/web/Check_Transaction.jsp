@@ -273,42 +273,106 @@
    <%
 String address = request.getParameter("address");
 if (address != null && !address.trim().isEmpty()) {
+    String addr = address.trim();
     try (Connection con = new Dbconnection().getConnection()) {
-        String query = "SELECT Risk_Score FROM transactions WHERE Sender_Address=? ORDER BY T_Id DESC LIMIT 1";
-        PreparedStatement ps = con.prepareStatement(query);
-        ps.setString(1, address);
-        ResultSet rs = ps.executeQuery();
-
-        if (rs.next()) {
-            int score = rs.getInt("Risk_Score");
-
-            if (score < 50) {
-                out.println(
-                    "<div class='result-card safe-card'>" +
-                    "<h3>SAFE ADDRESS</h3>" +
-                    "<div class='score'>" + score + "</div>" +
-                    "</div>"
-                );
-            } else if (score >= 50 && score < 75) {
-                out.println(
-                    "<div class='result-card moderate-card'>" +
-                    "<h3>MODERATE RISK</h3>" +
-                    "<div class='score'>" + score + "</div>" +
-                    "</div>"
-                );
-            } else {
-                out.println(
-                    "<div class='result-card unsafe-card'>" +
-                    "<h3>NOT SAFE</h3>" +
-                    "<div class='score'>" + score + "</div>" +
-                    "</div>"
-                );
+        boolean isBlacklisted = false;
+        String blackSource = "", blackNote = "";
+        try (PreparedStatement psB = con.prepareStatement(
+                "SELECT source, note FROM addr_blacklist WHERE LOWER(address) = LOWER(?) LIMIT 1")) {
+            psB.setString(1, addr);
+            try (ResultSet rsB = psB.executeQuery()) {
+                if (rsB.next()) {
+                    isBlacklisted = true;
+                    blackSource = rsB.getString("source") != null ? rsB.getString("source") : "";
+                    blackNote = rsB.getString("note") != null ? rsB.getString("note") : "";
+                }
             }
+        }
+
+        boolean isWhitelisted = false;
+        String whiteNote = "";
+        try (PreparedStatement psW = con.prepareStatement(
+                "SELECT note FROM addr_whitelist WHERE LOWER(address) = LOWER(?) LIMIT 1")) {
+            psW.setString(1, addr);
+            try (ResultSet rsW = psW.executeQuery()) {
+                if (rsW.next()) {
+                    isWhitelisted = true;
+                    whiteNote = rsW.getString("note") != null ? rsW.getString("note") : "";
+                }
+            }
+        }
+
+        if (isBlacklisted) {
+            out.println(
+                "<div class='result-card unsafe-card' style='max-width:520px;margin:20px auto;'>" +
+                "<h3>NOT SAFE &mdash; BLACKLISTED</h3>" +
+                "<div class='score'>100</div>" +
+                "<p>Source: " + blackSource + (blackNote.isEmpty() ? "" : " | " + blackNote) + "</p>" +
+                "</div>"
+            );
         } else {
-            out.println("<p>No transaction history found for this address.</p>");
+            String query = "SELECT Risk_Score, Risk_Reasons, Flagged FROM transactions " +
+                           "WHERE LOWER(Sender_Address) = LOWER(?) OR LOWER(Receiver_Address) = LOWER(?) " +
+                           "ORDER BY Risk_Score DESC, T_Id DESC LIMIT 1";
+            try (PreparedStatement ps = con.prepareStatement(query)) {
+                ps.setString(1, addr);
+                ps.setString(2, addr);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        int score = rs.getInt("Risk_Score");
+                        int flagged = rs.getInt("Flagged");
+                        String reasons = rs.getString("Risk_Reasons");
+                        if (reasons == null) reasons = "";
+
+                        if (isWhitelisted && flagged == 0 && score < 50) {
+                            out.println(
+                                "<div class='result-card safe-card' style='max-width:520px;margin:20px auto;'>" +
+                                "<h3>SAFE &mdash; WHITELISTED</h3>" +
+                                "<div class='score'>" + score + "</div>" +
+                                (whiteNote.isEmpty() ? "" : "<p>" + whiteNote + "</p>") +
+                                "</div>"
+                            );
+                        } else if (flagged == 1 || score >= 75) {
+                            out.println(
+                                "<div class='result-card unsafe-card' style='max-width:520px;margin:20px auto;'>" +
+                                "<h3>NOT SAFE</h3>" +
+                                "<div class='score'>" + score + "</div>" +
+                                (reasons.isEmpty() ? "" : "<p>" + reasons + "</p>") +
+                                "</div>"
+                            );
+                        } else if (score >= 50) {
+                            out.println(
+                                "<div class='result-card moderate-card' style='max-width:520px;margin:20px auto;'>" +
+                                "<h3>MODERATE RISK</h3>" +
+                                "<div class='score'>" + score + "</div>" +
+                                (reasons.isEmpty() ? "" : "<p>" + reasons + "</p>") +
+                                "</div>"
+                            );
+                        } else {
+                            out.println(
+                                "<div class='result-card safe-card' style='max-width:520px;margin:20px auto;'>" +
+                                "<h3>SAFE ADDRESS" + (isWhitelisted ? " (WHITELISTED)" : "") + "</h3>" +
+                                "<div class='score'>" + score + "</div>" +
+                                (whiteNote.isEmpty() ? "" : "<p>" + whiteNote + "</p>") +
+                                "</div>"
+                            );
+                        }
+                    } else if (isWhitelisted) {
+                        out.println(
+                            "<div class='result-card safe-card' style='max-width:520px;margin:20px auto;'>" +
+                            "<h3>SAFE &mdash; WHITELISTED</h3>" +
+                            "<div class='score'>0</div>" +
+                            (whiteNote.isEmpty() ? "" : "<p>" + whiteNote + "</p>") +
+                            "</div>"
+                        );
+                    } else {
+                        out.println("<p style='text-align:center;margin:20px;'>No blacklist, whitelist, or transaction history found for this address.</p>");
+                    }
+                }
+            }
         }
     } catch (Exception e) {
-        out.println("<p style='color:red'>Error: " + e.getMessage() + "</p>");
+        out.println("<p style='color:red;text-align:center;'>Error: " + e.getMessage() + "</p>");
     }
 }
 %>
@@ -400,7 +464,6 @@ if (address != null && !address.trim().isEmpty()) {
 
         <!-- ========================= JS here ========================= -->
         <script src="assets/js/bootstrap.bundle-5.0.0.alpha-1-min.js"></script>
-        <script src="assets/js/contact-form.js"></script>
         <script src="assets/js/wow.min.js"></script>
         <script src="assets/js/main.js"></script>
     </body>

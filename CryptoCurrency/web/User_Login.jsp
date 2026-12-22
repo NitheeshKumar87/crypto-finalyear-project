@@ -131,29 +131,66 @@
             }
         </style>
         <script>
-            function sendOTP(event) {
-                event.preventDefault(); // Prevent the form from submitting normally
+            function syncEmail(val) {
+                var hidden = document.getElementById('loginEmail');
+                if (hidden && val) {
+                    hidden.value = val.trim();
+                }
+            }
 
-                var email = document.getElementById('email').value;
+            function sendOTP(event) {
+                event.preventDefault();
+                var emailInput = document.getElementById('email');
+                var email = emailInput.value.trim();
+                if (!email) {
+                    alert('Please enter your Email Id.');
+                    return;
+                }
+                syncEmail(email);
+
+                var btn = event.target.querySelector('button');
+                if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
 
                 var xhr = new XMLHttpRequest();
                 xhr.open('POST', 'SendOTP', true);
                 xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
                 xhr.onload = function () {
+                    if (btn) { btn.disabled = false; btn.textContent = 'Send OTP'; }
                     if (xhr.status === 200) {
-                        // Hide the first form and show the second form
+                        var statusBox = document.getElementById('otpStatusMsg');
+                        try {
+                            var data = JSON.parse(xhr.responseText);
+                            if (statusBox) {
+                                statusBox.textContent = data.message || 'OTP generated.';
+                                statusBox.style.display = 'block';
+                                statusBox.style.color = (data.status === 'DEMO_MODE') ? '#856404' : '#155724';
+                                statusBox.style.background = (data.status === 'DEMO_MODE') ? '#fff3cd' : '#d4edda';
+                                statusBox.style.border = '1px solid ' + ((data.status === 'DEMO_MODE') ? '#ffeeba' : '#c3e6cb');
+                            }
+                        } catch (e) {
+                            if (statusBox) {
+                                statusBox.textContent = 'OTP request completed. Please enter the OTP below.';
+                                statusBox.style.display = 'block';
+                            }
+                        }
+                        syncEmail(email);
                         document.querySelector('.container1').style.display = 'none';
                         document.querySelector('.container2').style.display = 'block';
                     } else {
                         alert('An error occurred while sending the OTP.');
                     }
                 };
+                xhr.onerror = function () {
+                    if (btn) { btn.disabled = false; btn.textContent = 'Send OTP'; }
+                    alert('Network error while sending OTP.');
+                };
                 xhr.send('email=' + encodeURIComponent(email));
             }
         </script>
         <%
             String Email = (String) session.getAttribute("email");
-
+            String safeEmail = (Email != null && !"null".equalsIgnoreCase(Email)) ? Email : "";
         %>
  <br><br>
         <h2 class="header-title">User Login</h2>
@@ -168,7 +205,7 @@
                         <div class="formbold-mb-3">
                             <div>
                                 <label for="firstname" class="formbold-form-label"> Email Id</label>
-                                <input type="text"  name="email"   id="email"  placeholder="Enter your Email Id" class="formbold-form-input" required />
+                                <input type="text" name="email" id="email" value="<%=safeEmail%>" oninput="syncEmail(this.value)" placeholder="Enter your Email Id" class="formbold-form-input" required />
                             </div>
                         </div>
 
@@ -186,8 +223,9 @@
                 <div class="formbold-form-wrapper">
 
                     <form action="User_Login" method="post" >      
+                        <div id="otpStatusMsg" style="display:none; padding:10px 14px; border-radius:6px; margin-bottom:16px; font-size:14px;"></div>
 
-                        <input type="hidden" name="Email" value="<%=Email%>" placeholder="Enter your OTP" class="formbold-form-input" required />
+                        <input type="hidden" name="Email" id="loginEmail" value="<%=safeEmail%>" required />
 
                         <div class="formbold-mb-3">
                             <div>
@@ -200,7 +238,7 @@
                         <div class="formbold-mb-3">
                             <div>
                                 <label for="firstname" class="formbold-form-label">Password </label>
-                                <input type="password                   " name="password"  id="password" placeholder="Enter your Password" class="formbold-form-input" required />
+                                <input type="password" name="password" id="password" placeholder="Enter your Password" class="formbold-form-input" required />
                             </div>
 
                         </div>
@@ -285,7 +323,6 @@
 
         <!-- ========================= JS here ========================= -->
         <script src="assets/js/bootstrap.bundle-5.0.0.alpha-1-min.js"></script>
-        <script src="assets/js/contact-form.js"></script>
         <script src="assets/js/wow.min.js"></script>
         <script src="assets/js/main.js"></script>
         

@@ -1,0 +1,9 @@
+# Copy this file to smtp.properties (in this same WEB-INF directory)
+# and fill in your own SMTP credentials. Do NOT commit smtp.properties to Git.
+# Alternatively, set environment variables: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD.
+# When not configured (or if sending fails), SendOTP falls back to logging the OTP to Tomcat logs.
+
+smtp.host=smtp.gmail.com
+smtp.port=587
+smtp.user=YOUR_EMAIL@gmail.com
+smtp.password=YOUR_GMAIL_APP_PASSWORD

@@ -30,9 +30,14 @@ public final class RiskEngine {
 
         RiskResult r = new RiskResult();
 
-        // 1) blacklist
-        if (exists(con, "SELECT 1 FROM addr_blacklist WHERE address = ?", receiver)) {
+        // 1) blacklist (case-insensitive)
+        if (receiver != null && exists(con, "SELECT 1 FROM addr_blacklist WHERE LOWER(address) = LOWER(?)", receiver)) {
             r.score += 100; r.reasons.add("Receiver in blacklist");
+        }
+
+        // 1b) whitelist (case-insensitive)
+        if (receiver != null && exists(con, "SELECT 1 FROM addr_whitelist WHERE LOWER(address) = LOWER(?)", receiver)) {
+            r.reasons.add("Receiver in whitelist");
         }
 
         // 2) first time paying this receiver
@@ -83,7 +88,7 @@ public final class RiskEngine {
 
 
         // 7) USD→ETH mismatch when receipt is known
-        if (ethAmountOnChain != null) {
+        if (ethAmountOnChain != null && ethAmountCalculated > 0) {
             double diffPct = Math.abs(ethAmountOnChain - ethAmountCalculated) / ethAmountCalculated;
             if (diffPct > 0.05) {
                 r.score += 25; r.reasons.add("ETH amount mismatch (>5%)");

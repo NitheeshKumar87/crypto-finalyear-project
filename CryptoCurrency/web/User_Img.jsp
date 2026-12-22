@@ -1,57 +1,51 @@
-<%-- 
-   
---%>
+<%@ page import="java.sql.*,java.io.*,connection.Dbconnection" %>
+<%@ page contentType="image/jpeg" pageEncoding="UTF-8" trimDirectiveWhitespaces="true" %>
+<%
+    String idParam = request.getParameter("name");
+    if (idParam == null || idParam.trim().isEmpty()) {
+        idParam = request.getParameter("U_Id");
+    }
+    if (idParam == null || idParam.trim().isEmpty()) {
+        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+        return;
+    }
 
-<%@ page import="java.sql.*,java.io.*,java.util.*" %>
-<%@page contentType="text/html" pageEncoding="UTF-8"%>
-<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN"
-   "http://www.w3.org/TR/html4/loose.dtd">
+    int uid;
+    try {
+        uid = Integer.parseInt(idParam.trim());
+    } catch (NumberFormatException nfe) {
+        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+        return;
+    }
 
-<% // declare a connection by using Connection interface Connection connection = null;
-/* Create string of connection url within specified format with machine
-name, port number and database name. Here machine name id localhost
-and database name is mahendra. */
-int uid=Integer.parseInt(request.getParameter("name"));
-
-String connectionURL = "jdbc:mysql://localhost:3306/blockchain_transaction";
-/*declare a resultSet that works as a table resulted by execute a specified
-sql query. */
-ResultSet rs = null;
-// Declare statement.
-PreparedStatement psmnt = null;
-// declare InputStream object to store binary stream of given image.
-InputStream sImage;
-try {
-// Load JDBC driver "com.mysql.jdbc.Driver"
-Class.forName("com.mysql.jdbc.Driver").newInstance();
-/* Create a connection by using getConnection() method that takes
-parameters of string type connection url, user name and password to
-connect to database. */
-Connection con = DriverManager.getConnection(connectionURL, "root", "admin");
-/* prepareStatement() is used for create statement object that is
-used for sending sql statements to the specified database. */
-psmnt = con.prepareStatement("SELECT Image FROM user_registration WHERE U_Id =?");
-psmnt.setInt(1, uid); // here integer number 'fff' is image id from the table
-rs = psmnt.executeQuery();
-while(rs.next()) {
-byte[] bytearray = new byte[1048576];
-int size=0;
-sImage = rs.getBinaryStream(1);
-response.reset();
-response.setContentType("image/jpeg");
-while((size=sImage.read(bytearray))!= -1 ){
-response.getOutputStream().write(bytearray,0,size);
-
-}
-}
-}
-catch(Exception ex){
-out.println("error :"+ex);
-}
-finally {
-// close all the connections.
-
-
-
-}
+    try (Connection con = new Dbconnection().getConnection()) {
+        if (con == null) {
+            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            return;
+        }
+        try (PreparedStatement psmnt = con.prepareStatement("SELECT Image FROM user_registration WHERE U_Id = ?")) {
+            psmnt.setInt(1, uid);
+            try (ResultSet rs = psmnt.executeQuery()) {
+                if (rs.next()) {
+                    InputStream sImage = rs.getBinaryStream(1);
+                    if (sImage != null) {
+                        response.reset();
+                        response.setContentType("image/jpeg");
+                        byte[] buf = new byte[65536];
+                        int size;
+                        OutputStream os = response.getOutputStream();
+                        while ((size = sImage.read(buf)) != -1) {
+                            os.write(buf, 0, size);
+                        }
+                        os.flush();
+                        return;
+                    }
+                }
+                response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            }
+        }
+    } catch (Exception ex) {
+        ex.printStackTrace();
+        response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+    }
 %>

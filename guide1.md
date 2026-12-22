@@ -2,7 +2,7 @@
 
 This document records everything completed to get the mentor's `CryptoCurrency` Java Web project running locally, along with step-by-step instructions to start, stop, test, and troubleshoot it.
 
-> **Important:** Zero modifications were made to the mentor's original source code under `d:\testttttttt\CryptoCurrency\`. All server runtimes were installed as portable packages inside `d:\testttttttt\runtime\` so your system services remain untouched.
+> **Note:** An original WAR backup was saved to `d:\testttttttt\CryptoCurrency\dist\CryptoCurrency.war.bak` and the mentor's SQL dump (`Correct DB\New Project 20260207 1814.sql`) was left untouched. All server runtimes live under `d:\testttttttt\runtime\`.
 
 ---
 
@@ -164,6 +164,70 @@ If you want to send live test transactions from `Transaction.jsp` or connect fro
 - **User Image URL Parameter:** `User_Img.jsp` expects `?name=<U_Id>` (for example `User_Img.jsp?name=3`), not `?U_Id=`.
 - **Browser Automation Check:** Automated Chrome inspection could not run because Chrome remote debugging (`DevToolsActivePort`) was not enabled; all pages, images, PDFs, database rows, and RPC calls were verified directly via HTTP/SQL/RPC checks.
 - **If You Modify Java Files:** Tomcat is currently running the pre-built `dist\CryptoCurrency.war`. Any edits to `.java` files require recompiling and redeploying the WAR into `runtime\apache-tomcat-9.0.125\webapps\`.
+## 7. `cryptofix_01` Changelog & Fixes Applied
+
+Before applying fixes, `dist\CryptoCurrency.war` was backed up to `dist\CryptoCurrency.war.bak`. The mentor's original `.sql` dump was not modified.
+
+### Bugs Fixed
+1. **OTP Verification Bypass (`User_Login.java`):** Removed the stray semicolon after the OTP check; added null, blank, and `NumberFormatException` validation so malformed or wrong OTPs are rejected cleanly instead of authenticating or throwing HTTP 500.
+2. **Hidden Email Bug (`User_Login.jsp`):** Synced the email input into the hidden login form `Email` field both on input and after the AJAX **Send OTP** call (never submitting `"null"`). Also fixed trailing spaces in `type="password"` and added a clear status banner for `SENT` vs `DEMO_MODE`.
+3. **Externalized SMTP & Local-Demo Fallback (`SmtpConfig.java`, `SendOTP.java`, `Send_Mail.java`):** Replaced hardcoded Gmail credentials with `SmtpConfig` (reads `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` env vars or `WEB-INF/smtp.properties`). When unconfigured or when delivery fails, `SendOTP` logs `[LOCAL-DEMO OTP] Email=... OTP=...` to Tomcat stdout and returns JSON `{"status":"DEMO_MODE",...}` so testing and live demos are never blocked. `Send_Mail` skips cleanly with a clear session message when unconfigured.
+4. **IP Blocking Fixes (`User_Login.java`, `IPBlockFilter.java`):**
+   - `User_Login.java` now blocks `request.getRemoteAddr()` (matching `IPBlockFilter`) instead of `InetAddress.getLocalHost()`, redirects to `IP_Block.jsp` instead of missing `block.jsp`, and avoids duplicate `block` rows.
+   - `IPBlockFilter.java` now exempts `/IP_Block.jsp`, `/assets/`, and `/favicon.ico` to prevent infinite redirect loops once an IP is blocked, and safely closes JDBC resources.
+5. **Removed Dead 404 Script (`assets/js/contact-form.js`):** Removed the missing `<script src="assets/js/contact-form.js">` reference from all **14** JSPs (including `index.jsp`).
+6. **User Image Endpoint (`User_Img.jsp`):** Now supports both `?name=<U_Id>` and `?U_Id=<U_Id>`, returns HTTP `400`/`404` for missing/invalid IDs instead of HTTP `500`, and closes JDBC connections properly.
+7. **Blacklist / Whitelist & Risk Check (`Check_Transaction.jsp`, `RiskEngine.java`):** Added case-insensitive lookups against `addr_blacklist`, `addr_whitelist`, and both `Sender_Address` and `Receiver_Address` in `transactions`, plus division-by-zero protection in `RiskEngine.java`. Seeded two safe Ganache test entries in the live MariaDB database only (`0xFFcf...` blacklisted, `0x22d4...` whitelisted).
+8. **Transaction Graph & Anomaly Visualization (`TransactionGraphServlet.java`, `Transaction_Graph.jsp`):** Implemented `/api/graph-data` (JSON) and `Transaction_Graph.jsp` (interactive offline HTML5 Canvas graph showing sender-receiver flows, flagged/blacklisted/whitelisted highlights, summary stats, hover/click details, and a flagged-only filter). Fixed broken navbar link `Transaction_List1.jsp` → `Transaction_List.jsp` in `View_Transaction.jsp` and added `Graph` nav links across admin/user pages.
+9. **Blocked Transaction Page (`transaction_blocked.jsp`):** Added the missing page referenced by `Transaction.java` so blocked high-risk/blacklisted transactions render cleanly instead of returning HTTP 404.
+10. **Standard Servlet 3.1 Multipart Upload (`User_Register.java`, `Update_UserProfile.java`, `User_Profile.jsp`):** Migrated `User_Register.java` from the removed Tomcat-internal `ServletFileUpload` class to standard `@MultipartConfig` + `request.getPart(...)`, and added optional profile image upload + current photo preview to `User_Profile.jsp` / `Update_UserProfile.java`.
+
+### Configuring `smtp.properties` (Optional)
+Copy `CryptoCurrency\web\WEB-INF\smtp.properties.example` to `CryptoCurrency\web\WEB-INF\smtp.properties` (gitignored!) and fill in your credentials, **or** set environment variables before starting Tomcat:
+```text
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=YOUR_EMAIL@gmail.com
+SMTP_PASSWORD=YOUR_GMAIL_APP_PASSWORD
+```
+If left unconfigured, **local demo mode** stays active and generated OTPs appear in Tomcat stdout/logs as:
+```text
+[LOCAL-DEMO OTP] Email=<email> OTP=<6-digit-code> (...)
+```
+
+### Exact Rebuild & Redeploy Command
+```powershell
+$proj = "D:\testttttttt\CryptoCurrency"
+$tomcatLib = "D:\testttttttt\runtime\apache-tomcat-9.0.125\lib"
+$staging = "D:\testttttttt\runtime\war_staging"
+$jdkBin = "C:\Program Files\Microsoft\jdk-21.0.12.101-hotspot\bin"
+
+if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
+New-Item -ItemType Directory -Force -Path "$staging\WEB-INF\classes", "$staging\WEB-INF\lib" | Out-Null
+Copy-Item "$proj\web\*" $staging -Recurse -Force
+Copy-Item "$proj\lib\*.jar" "$staging\WEB-INF\lib\" -Force
+Copy-Item "$proj\src\conf\MANIFEST.MF" "$staging\META-INF\MANIFEST.MF" -Force
+
+$cp = ((Get-ChildItem "$proj\lib\*.jar").FullName + (Get-ChildItem "$tomcatLib\*.jar").FullName) -join ";"
+$javaFiles = (Get-ChildItem "$proj\src\java" -Recurse -Filter "*.java").FullName
+& "$jdkBin\javac.exe" --release 8 -Xlint:-options -encoding UTF-8 -cp $cp -d "$staging\WEB-INF\classes" $javaFiles
+
+Push-Location $staging; & "$jdkBin\jar.exe" -cf "$proj\dist\CryptoCurrency.war" .; Pop-Location
+Remove-Item "D:\testttttttt\runtime\apache-tomcat-9.0.125\webapps\CryptoCurrency" -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item "$proj\dist\CryptoCurrency.war" "D:\testttttttt\runtime\apache-tomcat-9.0.125\webapps\CryptoCurrency.war" -Force
+Remove-Item $staging -Recurse -Force
+```
+
+### E2E Verification Results (`cryptofix_01`)
+- All **15** Java sources compiled cleanly under `--release 8` (JDK 21, `javax.servlet.*`).
+- Registration (multipart), pending-user block, Admin approval, `SendOTP` local-demo fallback, malformed/wrong OTP rejection, valid OTP login → `User_Home.jsp` all passed.
+- `Check_Transaction.jsp` verified `BLACKLISTED`, `WHITELISTED`, and history lookups; blacklisted `/Transaction` POST redirected to `transaction_blocked.jsp` (HTTP 200).
+- `Transaction_Graph.jsp` (HTTP 200) and `/api/graph-data` returned `14` nodes, `15` edges (`7` flagged, `1` blacklisted, `1` whitelisted).
+- `UpdateUserProfile` updated profile name and image without losing session.
+- `View_Transaction.jsp` (`Transaction_List1.jsp` fixed), `Transaction_List.jsp`, `TransactionPDF` (3,718 B), and `Send_Mail` unconfigured fallback all returned HTTP 200.
+- 4 failed logins triggered `IP_Block.jsp` and blocked subsequent `index.jsp` requests with zero redirect loops (test IP row cleaned up afterward).
+- `User_Img.jsp` passed `?name=3` (200), `?U_Id=3` (200), and missing param (400).
+- Zero `contact-form.js` references remain across all JSPs.
 - **Database Backup Note:** To reset the database back to the original mentor dump later, re-import `d:\testttttttt\CryptoCurrency\Correct DB\New Project 20260207 1814.sql` with `--max_allowed_packet=128M`:
   ```bat
   "d:\testttttttt\runtime\mariadb-10.11.20-winx64\bin\mariadb.exe" -u root -padmin -h 127.0.0.1 --max_allowed_packet=128M < "d:\testttttttt\CryptoCurrency\Correct DB\New Project 20260207 1814.sql"

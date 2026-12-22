@@ -11,7 +11,11 @@ CryptoCurrency/Correct DB/
 # IDE local/machine-specific configuration
 CryptoCurrency/nbproject/private/
 
+# Local SMTP secrets (never commit real credentials; copy from smtp.properties.example)
+CryptoCurrency/web/WEB-INF/smtp.properties
+
 # Logs & OS junk
 *.log
 .DS_Store
 Thumbs.db
+
