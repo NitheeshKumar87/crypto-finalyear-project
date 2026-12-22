@@ -108,9 +108,15 @@
                                     <li class="nav-item">
                                         <a class="page-scroll" href="Transaction_List.jsp"> Transaction List</a>
                                     </li>
+                                    <li class="nav-item">
+                                        <a class="page-scroll" href="Blockchain_Explorer.jsp">Blockchain</a>
+                                    </li>
                                    
                                      <li class="nav-item">
                                         <a class="page-scroll active" href="User_Details.jsp">User Details</a>
+                                    </li>
+                                    <li class="nav-item">
+                                        <a class="page-scroll" href="Admin_Manage.jsp">Manage</a>
                                     </li>
                                      <li class="nav-item">
                                         <a class="page-scroll" href="index.jsp">Log Out</a>
@@ -193,10 +199,6 @@
 
                     <p><span class="card-label">Email:</span>
                         <%= transRs.getString("Email") %>
-                    </p>
-
-                    <p><span class="card-label">Mobile:</span>
-                        <%= transRs.getString("Mobile_Number") %>
                     </p>
 
                     <p><span class="card-label">City:</span>

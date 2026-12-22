@@ -14,9 +14,19 @@ public class Dbconnection {
     public Dbconnection() {
         try {
             Class.forName("com.mysql.jdbc.Driver");
-            String url = "jdbc:mysql://localhost:3306/blockchain_transaction";
-            String username = "root";
-            String password = "admin";
+            String port = System.getenv("DB_PORT");
+            String url = System.getenv("DB_URL");
+            if (url == null || url.trim().isEmpty()) {
+                url = "jdbc:mysql://localhost:" + ((port != null && !port.trim().isEmpty()) ? port.trim() : "3306") + "/blockchain_transaction";
+            }
+            String username = System.getenv("DB_USER");
+            if (username == null || username.trim().isEmpty()) {
+                username = "root";
+            }
+            String password = System.getenv("DB_PASSWORD");
+            if (password == null) {
+                password = "admin";
+            }
             connection = DriverManager.getConnection(url, username, password);
         } catch (ClassNotFoundException | SQLException e) {
             e.printStackTrace();

@@ -116,6 +116,9 @@
                                     <li class="nav-item">
                                         <a class="page-scroll" href="Transaction_Graph.jsp">Graph</a>
                                     </li>
+                                    <li class="nav-item">
+                                        <a class="page-scroll" href="Blockchain_Explorer.jsp">Blockchain</a>
+                                    </li>
                                         
                                     <li class="nav-item">
                                         <a class="page-scroll" href="User_Profile.jsp">Profile</a>

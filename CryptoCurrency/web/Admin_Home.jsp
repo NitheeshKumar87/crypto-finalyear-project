@@ -82,9 +82,15 @@
                                     <li class="nav-item">
                                         <a class="page-scroll" href="Transaction_Graph.jsp">Graph</a>
                                     </li>
+                                    <li class="nav-item">
+                                        <a class="page-scroll" href="Blockchain_Explorer.jsp">Blockchain</a>
+                                    </li>
                                    
                                     <li class="nav-item">
                                         <a class="page-scroll" href="User_Details.jsp">User Details</a>
+                                    </li>
+                                    <li class="nav-item">
+                                        <a class="page-scroll" href="Admin_Manage.jsp">Manage</a>
                                     </li>
                                      <li class="nav-item">
                                         <a class="page-scroll" href="index.jsp">Log Out</a>

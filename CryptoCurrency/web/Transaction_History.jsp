@@ -49,6 +49,19 @@
                 color: red;
                 font-weight: bold;
             }
+            .risk-badge {
+                display: inline-block;
+                padding: 3px 10px;
+                border-radius: 999px;
+                font-size: 12px;
+                font-weight: 700;
+                white-space: nowrap;
+            }
+            .risk-low { background: #dcfce7; color: #166534; }
+            .risk-med { background: #fef3c7; color: #92400e; }
+            .risk-high { background: #fee2e2; color: #991b1b; }
+            .risk-reason { text-align: left; font-size: 13px; max-width: 240px; }
+            .history-table { overflow-x: auto; padding: 0 16px; }
         </style>
     </head>
     <body>
@@ -179,7 +192,9 @@
                 <th>Sender</th>
                 <th>Receiver</th>                
                 <th>Amount</th>
-                <th>Date</th>               
+                <th>Date</th>
+                <th>Risk Score</th>
+                <th>Risk Reason</th>               
                 <th>Flagged</th>
             </tr>
             <%
@@ -196,6 +211,12 @@
                     String date = transRs.getString("Date_Time");
                     String status = transRs.getString("Status");
                     int flagged = transRs.getInt("Flagged");
+                    int riskScore = transRs.getInt("Risk_Score");
+                    String riskReasons = transRs.getString("Risk_Reasons");
+                    String riskClass = (flagged == 1 || riskScore >= 70) ? "risk-high" : (riskScore >= 50 ? "risk-med" : "risk-low");
+                    String riskLabel = (flagged == 1 || riskScore >= 70) ? "High" : (riskScore >= 50 ? "Medium" : "Low");
+                    String safeReasons = (riskReasons == null || riskReasons.trim().isEmpty()) ? "None" :
+                        riskReasons.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
             %>
             <tr>
                 <td><%=tId%></td>
@@ -203,6 +224,8 @@
                 <td><%=receiver%></td>                
                 <td><%=amount%>ETH</td>
                 <td><%=date%></td>
+                <td><span class="risk-badge <%=riskClass%>"><%=riskScore%> (<%=riskLabel%>)</span></td>
+                <td class="risk-reason"><%=safeReasons%></td>
               
                 <td class="<%= (flagged==1 ? "flagged" : "") %>">
                     <%= (flagged==1 ? "Flagged" : "Normal") %>
@@ -213,7 +236,7 @@
                 if (!hasData) {
             %>
             <tr>
-                <td colspan="7">No transactions found!</td>
+                <td colspan="8">No transactions found!</td>
             </tr>
             <%
                 }

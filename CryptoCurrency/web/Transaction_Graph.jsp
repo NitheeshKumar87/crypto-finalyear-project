@@ -44,12 +44,14 @@
                         <li class="nav-item"><a class="page-scroll" href="User_Approval.jsp">User Approval</a></li>
                         <li class="nav-item"><a class="page-scroll" href="Transaction_List.jsp">Transaction List</a></li>
                         <li class="nav-item"><a class="page-scroll" href="View_Transaction.jsp">Flagged Txns</a></li>
+                        <li class="nav-item"><a class="page-scroll" href="Admin_Manage.jsp">Manage</a></li>
                         <% } else { %>
                         <li class="nav-item"><a class="page-scroll" href="Transaction.jsp">Transaction</a></li>
                         <li class="nav-item"><a class="page-scroll" href="Transaction_History.jsp">History</a></li>
                         <li class="nav-item"><a class="page-scroll" href="Check_Transaction.jsp">Check Address</a></li>
                         <% } %>
                         <li class="nav-item"><a class="page-scroll active" href="Transaction_Graph.jsp">Graph</a></li>
+                        <li class="nav-item"><a class="page-scroll" href="Blockchain_Explorer.jsp">Blockchain</a></li>
                         <li class="nav-item"><a class="page-scroll" href="index.jsp">Log Out</a></li>
                     </ul>
                 </div>

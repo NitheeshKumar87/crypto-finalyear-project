@@ -49,6 +49,19 @@
                 color: red;
                 font-weight: bold;
             }
+            .risk-badge {
+                display: inline-block;
+                padding: 3px 10px;
+                border-radius: 999px;
+                font-size: 12px;
+                font-weight: 700;
+                white-space: nowrap;
+            }
+            .risk-low { background: #dcfce7; color: #166534; }
+            .risk-med { background: #fef3c7; color: #92400e; }
+            .risk-high { background: #fee2e2; color: #991b1b; }
+            .risk-reason { text-align: left; font-size: 13px; max-width: 260px; }
+            .table-wrap { width: 95%; margin: 0 auto; overflow-x: auto; }
         </style>
 </head>
 
@@ -78,6 +91,12 @@
                                 </li>
                                 <li class="nav-item">
                                     <a class="page-scroll active" href="View_Transaction.jsp">Alert Message List</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="page-scroll" href="Blockchain_Explorer.jsp">Blockchain</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="page-scroll" href="Admin_Manage.jsp">Manage</a>
                                 </li>
                                 <li class="nav-item">
                                     <a class="page-scroll" href="index.jsp">Log Out</a>
@@ -132,13 +151,16 @@
     <!-- ========================= hero-section end ========================= -->
 
     <h2 class="header-title" style="text-align:center; margin: 20px;">Flagged Transactions</h2>
-    <table>
+    <div class="table-wrap">
+    <table style="width:100%; margin-left:0;">
         <tr>
             <th>User Name</th>
             <th>User Mail</th>
             <th>Amount</th>
             <th>Date</th>
             <th>Status</th>
+            <th>Risk Score</th>
+            <th>Risk Reason</th>
             <th>Flagged</th>
         </tr>
     <%
@@ -146,7 +168,7 @@
         ResultSet transRs = null;
         try {
              String query = "SELECT sm.T_Id, sm.User_Id, sm.Sender_Address, sm.Receiver_Address, sm.Tx_Hash, sm.ETH_Amount, " +
-                       "sm.Date_Time, sm.Risk_Score, sm.Status, sm.Flagged, u.User_Name, u.Email " +
+                       "sm.Date_Time, sm.Risk_Score, sm.Risk_Reasons, sm.Status, sm.Flagged, u.User_Name, u.Email " +
                        "FROM transactions sm " +
                        "JOIN user_registration u ON u.U_Id = sm.User_Id " +
                        "ORDER BY sm.Date_Time ASC";
@@ -155,15 +177,24 @@
 
             while (transRs.next()) {
                 hasData = true;
+                int riskScore = transRs.getInt("Risk_Score");
+                int flaggedVal = transRs.getInt("Flagged");
+                String riskReasons = transRs.getString("Risk_Reasons");
+                String riskClass = (flaggedVal == 1 || riskScore >= 70) ? "risk-high" : (riskScore >= 50 ? "risk-med" : "risk-low");
+                String riskLabel = (flaggedVal == 1 || riskScore >= 70) ? "High" : (riskScore >= 50 ? "Medium" : "Low");
+                String safeReasons = (riskReasons == null || riskReasons.trim().isEmpty()) ? "None" :
+                    riskReasons.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     %>
                 <tr>
                     <td><%= transRs.getString("User_Name") %></td>
                     <td><%= transRs.getString("Email") %></td>
-                    <td><%= transRs.getDouble("ETH_Amount") %></td>
+                    <td><%= transRs.getDouble("ETH_Amount") %> ETH</td>
                     <td><%= transRs.getString("Date_Time") %></td>
                     <td><%= transRs.getString("Status") %></td>
-                    <td class="<%= (transRs.getInt("Flagged") == 1 ? "flagged" : "") %>">
-                        <%= (transRs.getInt("Flagged") == 1 ? "Flagged" : "Normal") %>
+                    <td><span class="risk-badge <%= riskClass %>"><%= riskScore %> (<%= riskLabel %>)</span></td>
+                    <td class="risk-reason"><%= safeReasons %></td>
+                    <td class="<%= (flaggedVal == 1 ? "flagged" : "") %>">
+                        <%= (flaggedVal == 1 ? "Flagged" : "Normal") %>
                     </td>
                     
                 </tr>
@@ -183,6 +214,7 @@
     %>
     
     </table>
+    </div>
     <br><br>
   <form action="Send_Mail" method="get">
       <input type="submit" value="Send Alerts to All Users" class="theme-btn theme-btn-2 wow fadeInRight" />     
