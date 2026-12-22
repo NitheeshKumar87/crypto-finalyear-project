@@ -1,0 +1,17 @@
+# Portable local server runtimes & database files (Tomcat, MariaDB, Ganache)
+runtime/
+
+# Build artifacts (previously compiled with unmasked mentor credentials)
+CryptoCurrency/build/
+CryptoCurrency/dist/
+
+# Mentor SQL dump containing sample user emails, phone numbers, addresses, and photos
+CryptoCurrency/Correct DB/
+
+# IDE local/machine-specific configuration
+CryptoCurrency/nbproject/private/
+
+# Logs & OS junk
+*.log
+.DS_Store
+Thumbs.db
